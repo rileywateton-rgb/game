@@ -1,0 +1,15 @@
+{
+  "name": "neon-solace",
+  "version": "0.1.0",
+  "description": "NEON SOLACE — an original GTA-3-style open-world crime sandbox prototype built with Three.js.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "serve": "node tools/server.mjs",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "devDependencies": {
+    "three": "^0.160.0"
+  }
+}
