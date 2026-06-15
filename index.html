@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>NEON SOLACE — Open World Crime Sandbox</title>
+  <link rel="stylesheet" href="./styles/ui.css" />
+  <!-- Three.js vendored locally so the game runs fully offline (no CDN needed) -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- Loading screen -->
+  <div id="loading" class="screen">
+    <div class="logo">NEON&nbsp;SOLACE</div>
+    <div class="tagline">A New Solace Crime Story</div>
+    <div class="bar"><div id="loadbar"></div></div>
+    <div id="loadtext">Pouring concrete…</div>
+  </div>
+
+  <!-- Main menu -->
+  <div id="mainmenu" class="screen hidden">
+    <div class="logo small">NEON&nbsp;SOLACE</div>
+    <div class="menu-buttons">
+      <button data-action="play">Enter New Solace</button>
+      <button data-action="continue">Continue</button>
+      <button data-action="settings">Graphics &amp; Settings</button>
+      <button data-action="controls">Controls</button>
+      <button data-action="credits">About</button>
+    </div>
+    <div class="version">Prototype build · original world · not affiliated with any other game</div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="topleft">
+      <div id="wanted"></div>
+      <div id="clock">12:00</div>
+      <div id="weather-tag">Clear</div>
+    </div>
+    <div id="topright">
+      <div id="money">$0</div>
+      <div id="bars">
+        <div class="bar-row"><span class="bar-label">HP</span><div class="meter"><div id="health"></div></div></div>
+        <div class="bar-row"><span class="bar-label">AR</span><div class="meter"><div id="armour"></div></div></div>
+      </div>
+    </div>
+    <div id="weaponbox">
+      <div id="weapon-name">Fists</div>
+      <div id="weapon-ammo"></div>
+    </div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="objective" class="hidden"></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="subtitle" class="hidden"></div>
+    <div id="toast-stack"></div>
+    <div id="vehicleinfo" class="hidden">
+      <div id="speedo">0</div><div class="speedo-unit">MPH</div>
+    </div>
+  </div>
+
+  <!-- Phone / pause / shop overlay -->
+  <div id="overlay" class="screen hidden">
+    <div id="overlay-inner"></div>
+  </div>
+
+  <!-- Damage / flash vignette -->
+  <div id="vignette"></div>
+  <div id="flash"></div>
+
+  <div id="nosupport" class="screen hidden">
+    <div class="logo small">NEON SOLACE</div>
+    <p style="max-width:560px;text-align:center;line-height:1.5">
+      This prototype needs WebGL and ES modules. Please run it from a local web server
+      (e.g. <code>python3 -m http.server</code>) and open it in a modern desktop browser.
+    </p>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
