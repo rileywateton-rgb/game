@@ -1,65 +1,56 @@
 # VoxelCraft
 
-A browser-based voxel game (Minecraft-style) with **ray-traced-style lighting**:
-soft sun shadows, baked per-voxel ambient occlusion, ACES filmic tonemapping,
-bloom, and **realistic procedural PBR textures** (albedo + normal + roughness)
-generated entirely at runtime — no downloaded assets, fully offline.
+A **single-file** browser voxel game (Minecraft-style) with **ray-traced-style
+lighting** — soft sun shadows, baked per-voxel ambient occlusion, ACES filmic
+tonemapping, bloom, and **realistic procedural PBR textures** (albedo + normal +
+roughness) generated at runtime.
 
-Built with [Three.js](https://threejs.org) + [Vite](https://vitejs.dev),
-tuned to hold **60fps on mobile (iPhone 12)**.
+Everything lives in **`index.html`**. There is no build step and nothing to
+install — Three.js loads from a CDN via an import map. It's tuned to hold ~60fps
+on an **iPhone 12**.
 
-## Features
+## Run it on your iPhone (no build, no server)
 
-- Infinite streamed voxel world with simplex-noise terrain (hills, water, beaches, trees)
-- Realistic procedural textures per block: grass, dirt, stone, sand, wood, planks, leaves, water
-- Soft directional sun shadows (frustum-fitted shadow camera) + hemisphere sky light + fog
-- Baked per-voxel ambient occlusion for deep "RTX-style" contact shadowing
-- Animated, translucent water
-- Full gameplay: walk + fly, gravity, AABB collision, block break / place, 7-slot hotbar
-- **Touch controls** (iOS-friendly): on-screen joystick, drag-to-look, action buttons
-- **Desktop controls**: WASD + mouse look (pointer lock), number keys, mouse break/place
+**Option A — open the file directly**
+1. Get `index.html` onto the phone (AirDrop it, or save from the Files app /
+   email / a cloud drive).
+2. Open it in **Safari** (tap the file → it opens in Safari).
+3. Tap **TAP TO PLAY**. First load needs internet (to fetch Three.js from the CDN);
+   after that Safari caches it.
 
-## Run
+**Option B — add to Home Screen (fullscreen, native-app feel)**
+1. Open `index.html` in Safari.
+2. Share → **Add to Home Screen**.
+3. Launch it from the Home Screen icon — it runs fullscreen with no browser chrome.
 
+**Option C — on a computer**
+Just double-click `index.html`, or for the most reliable local serving:
 ```bash
-npm install
-npm run dev      # open the printed URL (use the network URL on your phone)
+python3 -m http.server 8000   # then open http://localhost:8000
 ```
-
-Production build:
-
-```bash
-npm run build
-npm run preview
-```
-
-> The dev server binds to all interfaces (`server.host`), so you can open the
-> shown **network** URL on your iPhone (same Wi-Fi) to play with touch controls.
 
 ## Controls
 
-**Desktop:** `WASD` move · mouse look · `Space` jump · `F` (or double-`Shift`) fly ·
-left-click break · right-click place · `1`–`7` select block.
+**Touch (iPhone):** left stick to move · drag the screen to look · `JUMP` / `FLY` /
+`BREAK` / `PLACE` buttons · tap the hotbar to pick a block.
 
-**Touch:** left stick to move · drag the screen to look · `JUMP` / `FLY` / `BREAK` /
-`PLACE` buttons · tap the hotbar to choose a block.
+**Desktop:** `WASD` move · mouse look (click to lock) · `Space` jump ·
+`F` / double-`Shift` fly · left-click break · right-click place · `1`–`7` select.
 
-## Architecture
+## Features
 
-```
-src/
-  core/        renderer, engine loop, post-processing (bloom + ACES)
-  world/       blocks, chunks, terrain generation, mesher (culling + baked AO), world streaming
-  lighting/    sun (soft shadows), sky (gradient dome + hemisphere + fog)
-  materials/   procedural PBR texture atlas, block + water materials
-  player/      physics/collision, desktop + touch controls, block interaction
-  ui/          HUD (hotbar, fps)
-```
+- Infinite streamed voxel terrain (hills, water, beaches, trees) from simplex noise
+- Realistic procedural textures: grass, dirt, stone, sand, wood, planks, leaves, water
+- Soft directional sun shadows + hemisphere sky light + fog
+- Baked per-voxel ambient occlusion for deep "RTX-style" contact shadowing
+- Animated, translucent water
+- Full gameplay: walk + fly, gravity, AABB collision, block break / place, hotbar
+- Mobile (touch) and desktop (keyboard/mouse) controls
 
-### Why "ray-traced-like" instead of a true path tracer
+## Why "ray-traced-like" instead of a true path tracer
 
-A real GLSL voxel path tracer can't hold interactive framerates on a phone. Instead
-the convincing look is built from cheap, high-impact techniques: **baked per-voxel
+A real GLSL voxel path tracer can't hold interactive framerates on a phone.
+Instead the look is built from cheap, high-impact techniques — **baked per-voxel
 ambient occlusion**, **soft sun shadow maps**, **hemisphere sky lighting**, and an
 **ACES + bloom** post stack — delivering most of the perceived "RTX" quality while
-staying at 60fps on mobile.
+staying smooth on mobile.
