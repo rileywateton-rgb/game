@@ -1,41 +1,56 @@
-# 🎱 Bingo Blast!
+# Bingo Blast
 
-A colorful, browser-based 75-ball bingo game with a coin economy. No build
-step, no dependencies — just open `index.html` in any browser. Designed
-mobile-first so it runs smoothly on older phones (iPhone 7 and up).
+A browser-based 75-ball bingo game with a pounds-sterling balance and a
+clean, professional dark UI. No build step, no dependencies — open
+`index.html` in any browser. Mobile-first and optimised for iPhone 12,
+while staying compatible with older iOS Safari.
 
-## ▶️ How to play
+## How to play
 
 1. Open `index.html` in a browser (or host the folder on any static server /
    GitHub Pages).
-2. Pick how many cards to buy (50 🪙 each), a caller speed, and whether to
-   auto-daub.
-3. Hit **PLAY** — balls are called automatically. Tap called numbers on your
-   cards to daub them.
-4. Complete any row, column, or diagonal for **BINGO!** The faster you win,
-   the bigger the payout.
+2. Choose how many tickets to buy (£5.00 each), a caller speed, and whether
+   to auto-mark.
+3. Hit **Play** — numbers are called automatically. Tap called numbers on
+   your tickets to mark them.
+4. Complete any row, column, or diagonal for bingo. The faster you win, the
+   bigger the payout.
 
-## 💰 Coin economy
+## Balance (£)
 
-- Start with **500 🪙**, balance saved in your browser (localStorage).
-- Cards cost **50 🪙** each (buy 1–4 per round).
-- Prize = stake × multiplier: ×5 (bingo in ≤25 calls), ×4 (≤35), ×3 (≤45),
-  ×2 (≤55), ×1.5 (56+).
-- **Daily bonus**: +200 🪙 once per day.
-- **Rescue coins**: +100 🪙 whenever you can't afford a card, so you're never
-  locked out.
+- Start with **£50.00**, stored on-device in localStorage (old coin balances
+  migrate automatically at 10 coins = £1).
+- Tickets cost **£5.00** each (1–4 per game).
+- Prize = stake × multiplier: 5× (bingo in ≤25 calls), 4× (≤35), 3× (≤45),
+  2× (≤55), 1.5× (56+).
+- **Daily bonus**: +£20.00 once per day.
+- **Free credit**: +£10.00 whenever you can't afford a ticket, so you're
+  never locked out.
 
-## 📱 Older-iPhone friendly
+## Quality-of-life features
 
+- Lifetime stats (games, wins, best win) shown in the lobby
+- "N to go" badge on every ticket, highlighting when you're 1 away
+- Full 1–75 call board (Board button) with the latest number highlighted
+- Play again straight from the win screen
+- Auto-pause when the app goes to the background
+- Subtle sound effects with a mute toggle in the header
+- Ticket count, speed, auto-mark, and sound settings all persist
+
+## Device support
+
+- Optimised for iPhone 12 (390pt width, notch-safe areas), works down to
+  iPhone 7.
 - Plain ES2015-era JavaScript — no optional chaining, no build tooling.
-- No flexbox `gap` (unsupported on older iOS Safari); grid + margins instead.
-- Square cells via padding-top (no `aspect-ratio`), safe-area insets,
-  `touch-action: manipulation` for instant taps, 44px+ touch targets.
+- No flexbox `gap` or `aspect-ratio` (unsupported on older iOS Safari);
+  grid gaps and padding-top squares instead.
+- Safe-area insets, `touch-action: manipulation` for instant taps, 44px+
+  touch targets.
 
-## 🗂 Files
+## Files
 
 | File | Purpose |
 |------|---------|
-| `index.html` | Markup for lobby, game screen, win overlay |
+| `index.html` | Markup for lobby, game screen, call board, win overlay |
 | `styles.css` | All styling and animations |
-| `app.js` | Game logic: caller, cards, win detection, coins, confetti |
+| `app.js` | Game logic: caller, tickets, win detection, balance, stats, sound, confetti |

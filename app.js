@@ -1,20 +1,26 @@
 /* ============================================================
-   Bingo Blast! — 75-ball bingo with a coin economy.
-   Plain ES2015-era JavaScript so it runs on older iPhone Safari
-   (no optional chaining, no nullish coalescing, no flat()).
+   Bingo Blast — 75-ball bingo with a pounds-sterling balance.
+   Plain ES2015-era JavaScript (no optional chaining / nullish
+   coalescing) so it also runs on older iPhone Safari.
    ============================================================ */
 
 (function () {
   'use strict';
 
   // ---------- constants ----------
-  var CARD_PRICE = 50;
-  var START_COINS = 500;
-  var DAILY_BONUS = 200;
-  var RESCUE_COINS = 100;
+  var CARD_PRICE = 5;        // £5.00 per ticket
+  var START_BALANCE = 50;    // £50.00
+  var DAILY_BONUS = 20;      // £20.00
+  var RESCUE_CREDIT = 10;    // £10.00
   var LETTERS = ['B', 'I', 'N', 'G', 'O'];
-  var STORAGE_COINS = 'bingoBlast.coins';
-  var STORAGE_BONUS = 'bingoBlast.lastBonusDay';
+
+  var STORE = {
+    balance: 'bingoBlast.balance',
+    legacyCoins: 'bingoBlast.coins',
+    bonusDay: 'bingoBlast.lastBonusDay',
+    settings: 'bingoBlast.settings',
+    stats: 'bingoBlast.stats'
+  };
 
   // 12 winning lines: 5 rows, 5 cols, 2 diagonals (indices into a 25-cell grid, row-major)
   var LINES = (function () {
@@ -35,16 +41,39 @@
     return lines;
   })();
 
+  // ---------- storage helpers ----------
+  function storeGet(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function storeSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+
+  function loadJSON(key, fallback) {
+    var raw = storeGet(key);
+    if (!raw) return fallback;
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+
   // ---------- elements ----------
   function $(id) { return document.getElementById(id); }
 
-  var coinAmountEl = $('coinAmount');
-  var coinPillEl = $('coinPill');
+  var balanceAmountEl = $('balanceAmount');
+  var balancePillEl = $('balancePill');
+  var soundBtn = $('soundBtn');
   var lobbyScreen = $('lobbyScreen');
   var gameScreen = $('gameScreen');
+  var statGamesEl = $('statGames');
+  var statWinsEl = $('statWins');
+  var statBestEl = $('statBest');
   var cardPicker = $('cardPicker');
   var speedPicker = $('speedPicker');
-  var costLabel = $('costLabel');
   var autoDaubEl = $('autoDaub');
   var playBtn = $('playBtn');
   var bonusBtn = $('bonusBtn');
@@ -54,88 +83,125 @@
   var ballNumberEl = $('ballNumber');
   var recentBallsEl = $('recentBalls');
   var callCountEl = $('callCount');
+  var stakeNoteEl = $('stakeNote');
   var progressFillEl = $('progressFill');
   var pauseBtn = $('pauseBtn');
   var callNowBtn = $('callNowBtn');
+  var boardBtn = $('boardBtn');
+  var boardPanel = $('boardPanel');
+  var boardGrid = $('boardGrid');
   var quitBtn = $('quitBtn');
   var cardsArea = $('cardsArea');
   var overlay = $('overlay');
-  var overlayEmoji = $('overlayEmoji');
   var overlayTitle = $('overlayTitle');
   var overlayText = $('overlayText');
-  var overlayCoins = $('overlayCoins');
+  var overlayAmount = $('overlayAmount');
+  var playAgainBtn = $('playAgainBtn');
   var overlayBtn = $('overlayBtn');
   var toastEl = $('toast');
 
-  // ---------- persistent state (coins) ----------
-  function loadCoins() {
-    var v = null;
-    try { v = localStorage.getItem(STORAGE_COINS); } catch (e) {}
-    var n = parseInt(v, 10);
-    return isNaN(n) ? START_COINS : n;
+  // ---------- money ----------
+  function fmt(n) {
+    return '£' + n.toFixed(2);
   }
 
-  function saveCoins() {
-    try { localStorage.setItem(STORAGE_COINS, String(coins)); } catch (e) {}
+  function loadBalance() {
+    var v = storeGet(STORE.balance);
+    if (v !== null) {
+      var n = parseFloat(v);
+      return isNaN(n) ? START_BALANCE : n;
+    }
+    // migrate the old coin balance (10 coins = £1)
+    var legacy = parseInt(storeGet(STORE.legacyCoins), 10);
+    if (!isNaN(legacy)) return Math.round(legacy * 10) / 100;
+    return START_BALANCE;
   }
 
-  var coins = loadCoins();
+  var balance = loadBalance();
 
-  function setCoins(n, animate) {
-    coins = Math.max(0, Math.round(n));
-    saveCoins();
-    coinAmountEl.textContent = coins.toLocaleString();
+  function setBalance(n, animate) {
+    balance = Math.max(0, Math.round(n * 100) / 100);
+    storeSet(STORE.balance, String(balance));
+    balanceAmountEl.textContent = fmt(balance);
     if (animate) {
-      coinPillEl.classList.remove('bump');
+      balancePillEl.classList.remove('bump');
       // force reflow so the animation can replay
-      void coinPillEl.offsetWidth;
-      coinPillEl.classList.add('bump');
+      void balancePillEl.offsetWidth;
+      balancePillEl.classList.add('bump');
     }
     refreshLobbyButtons();
   }
 
+  // ---------- stats ----------
+  var stats = loadJSON(STORE.stats, { games: 0, wins: 0, best: 0 });
+
+  function saveStats() {
+    storeSet(STORE.stats, JSON.stringify(stats));
+    statGamesEl.textContent = stats.games;
+    statWinsEl.textContent = stats.wins;
+    statBestEl.textContent = stats.best > 0 ? fmt(stats.best) : '£0';
+  }
+
+  // ---------- settings (persisted) ----------
+  var settings = loadJSON(STORE.settings, {});
+  var selectedCards = typeof settings.cards === 'number' ? settings.cards : 2;
+  var selectedSpeed = typeof settings.speed === 'number' ? settings.speed : 4000;
+  var soundOn = settings.sound !== false;
+  autoDaubEl.checked = settings.autoDaub === true;
+
+  function saveSettings() {
+    storeSet(STORE.settings, JSON.stringify({
+      cards: selectedCards,
+      speed: selectedSpeed,
+      autoDaub: autoDaubEl.checked,
+      sound: soundOn
+    }));
+  }
+
+  function applyPickerSelection(pickerEl, attr, value) {
+    var buttons = pickerEl.querySelectorAll('button');
+    for (var i = 0; i < buttons.length; i++) {
+      var match = parseInt(buttons[i].getAttribute(attr), 10) === value;
+      buttons[i].classList.toggle('selected', match);
+    }
+  }
+
+  // ---------- daily bonus ----------
   function todayKey() {
     var d = new Date();
     return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   }
 
   function bonusAvailable() {
-    var last = null;
-    try { last = localStorage.getItem(STORAGE_BONUS); } catch (e) {}
-    return last !== todayKey();
+    return storeGet(STORE.bonusDay) !== todayKey();
   }
 
   function claimBonus() {
     if (!bonusAvailable()) return;
-    try { localStorage.setItem(STORAGE_BONUS, todayKey()); } catch (e) {}
-    setCoins(coins + DAILY_BONUS, true);
-    toast('🎁 Daily bonus claimed! +' + DAILY_BONUS + ' coins');
+    storeSet(STORE.bonusDay, todayKey());
+    setBalance(balance + DAILY_BONUS, true);
+    playSound('win');
+    toast('Daily bonus added · +' + fmt(DAILY_BONUS));
   }
 
   // ---------- lobby ----------
-  var selectedCards = 2;
-  var selectedSpeed = 4000;
-
   function refreshLobbyButtons() {
     var cost = selectedCards * CARD_PRICE;
-    costLabel.textContent = cost;
-    playBtn.disabled = coins < cost;
-    playBtn.textContent = coins < cost ? 'NOT ENOUGH COINS' : 'PLAY  ▶';
+    playBtn.disabled = balance < cost;
+    playBtn.textContent = balance < cost
+      ? 'Insufficient balance'
+      : 'Play · ' + fmt(cost);
 
     if (bonusAvailable()) {
       bonusBtn.disabled = false;
-      bonusBtn.textContent = '🎁 Daily Bonus: +' + DAILY_BONUS + ' 🪙';
+      bonusBtn.textContent = 'Claim daily bonus · ' + fmt(DAILY_BONUS);
     } else {
       bonusBtn.disabled = true;
-      bonusBtn.textContent = '🎁 Daily bonus claimed — come back tomorrow!';
+      bonusBtn.textContent = 'Daily bonus claimed — back tomorrow';
     }
 
-    // rescue coins only when the player can't afford a single card
-    if (coins < CARD_PRICE) {
-      rescueBtn.classList.remove('hidden');
-    } else {
-      rescueBtn.classList.add('hidden');
-    }
+    // free credit only when the player can't afford a single ticket
+    rescueBtn.classList.toggle('hidden', balance >= CARD_PRICE);
   }
 
   function bindPicker(pickerEl, attr, onPick) {
@@ -151,18 +217,80 @@
 
   bindPicker(cardPicker, 'data-cards', function (n) {
     selectedCards = n;
+    saveSettings();
     refreshLobbyButtons();
   });
 
   bindPicker(speedPicker, 'data-speed', function (ms) {
     selectedSpeed = ms;
+    saveSettings();
   });
+
+  autoDaubEl.addEventListener('change', saveSettings);
 
   bonusBtn.addEventListener('click', claimBonus);
 
   rescueBtn.addEventListener('click', function () {
-    setCoins(coins + RESCUE_COINS, true);
-    toast('💝 Rescue coins added! +' + RESCUE_COINS);
+    setBalance(balance + RESCUE_CREDIT, true);
+    toast('Free credit added · +' + fmt(RESCUE_CREDIT));
+  });
+
+  // ---------- sound (small WebAudio blips, off switchable) ----------
+  var audioCtx = null;
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function blip(freq, startIn, duration, volume, type) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    var t = ctx.currentTime + startIn;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(volume, t + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.05);
+  }
+
+  function playSound(kind) {
+    if (!soundOn) return;
+    if (kind === 'call') {
+      blip(660, 0, 0.09, 0.06);
+    } else if (kind === 'daub') {
+      blip(880, 0, 0.08, 0.08);
+      blip(1320, 0.05, 0.1, 0.05);
+    } else if (kind === 'error') {
+      blip(220, 0, 0.12, 0.06, 'square');
+    } else if (kind === 'win') {
+      blip(523, 0, 0.15, 0.09);
+      blip(659, 0.12, 0.15, 0.09);
+      blip(784, 0.24, 0.2, 0.09);
+      blip(1047, 0.38, 0.35, 0.1);
+    }
+  }
+
+  function updateSoundBtn() {
+    soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    soundBtn.classList.toggle('muted', !soundOn);
+  }
+
+  soundBtn.addEventListener('click', function () {
+    soundOn = !soundOn;
+    updateSoundBtn();
+    saveSettings();
+    if (soundOn) playSound('daub');
   });
 
   // ---------- game state ----------
@@ -186,20 +314,20 @@
       for (var r = 0; r < 5; r++) grid[r * 5 + c] = pool[r];
     }
     grid[12] = 0; // FREE space
-    return {
-      grid: grid,
-      daubed: [false, false, false, false, false, false, false, false, false, false,
-               false, false, true,  false, false, false, false, false, false, false,
-               false, false, false, false, false], // center pre-daubed
-      cellEls: [],
-      won: false
-    };
+    var daubed = [];
+    for (var i = 0; i < 25; i++) daubed.push(i === 12); // centre pre-marked
+    return { grid: grid, daubed: daubed, cellEls: [], cardEl: null, badgeEl: null, won: false };
   }
 
   function startGame() {
     var stake = selectedCards * CARD_PRICE;
-    if (coins < stake) { toast('Not enough coins!'); return; }
-    setCoins(coins - stake, true);
+    if (balance < stake) { toast('Insufficient balance'); return; }
+    ensureAudio(); // unlock audio inside the tap gesture (iOS requirement)
+    stopConfetti(); // don't carry celebration into the next round
+    setBalance(balance - stake, true);
+
+    stats.games++;
+    saveStats();
 
     var pool = [];
     for (var n = 1; n <= 75; n++) pool.push(n);
@@ -221,8 +349,10 @@
     for (var i = 0; i < selectedCards; i++) game.cards.push(makeCard());
 
     renderCards();
+    renderBoard();
     resetCallerUI();
 
+    overlay.classList.add('hidden');
     lobbyScreen.classList.add('hidden');
     gameScreen.classList.remove('hidden');
     window.scrollTo(0, 0);
@@ -232,24 +362,70 @@
   }
 
   function resetCallerUI() {
-    ballLetterEl.textContent = '?';
-    ballNumberEl.textContent = '–';
+    ballLetterEl.textContent = '–';
+    ballNumberEl.textContent = '';
     currentBallEl.className = 'current-ball ball-idle';
     recentBallsEl.innerHTML = '';
-    callCountEl.textContent = '0 / 75 called';
+    callCountEl.textContent = '0 of 75';
+    stakeNoteEl.textContent = 'Stake ' + fmt(game.stake);
     progressFillEl.style.width = '0%';
-    pauseBtn.textContent = '⏸ Pause';
+    pauseBtn.textContent = 'Pause';
   }
 
+  // ---------- called-numbers board ----------
+  var boardCells = [];
+
+  function renderBoard() {
+    boardGrid.innerHTML = '';
+    boardCells = [];
+    for (var n = 1; n <= 75; n++) {
+      var cell = document.createElement('span');
+      cell.className = 'board-cell';
+      cell.textContent = n;
+      boardGrid.appendChild(cell);
+      boardCells.push(cell);
+    }
+  }
+
+  function updateBoard(latestNum) {
+    for (var i = 0; i < boardCells.length; i++) {
+      boardCells[i].classList.remove('latest');
+    }
+    if (latestNum) {
+      boardCells[latestNum - 1].classList.add('hit');
+      boardCells[latestNum - 1].classList.add('latest');
+    }
+  }
+
+  boardBtn.addEventListener('click', function () {
+    var show = boardPanel.classList.contains('hidden');
+    boardPanel.classList.toggle('hidden', !show);
+    boardBtn.classList.toggle('active', show);
+  });
+
+  // ---------- cards ----------
   function renderCards() {
     cardsArea.innerHTML = '';
-    if (game.cards.length > 1) cardsArea.classList.add('multi');
-    else cardsArea.classList.remove('multi');
+    cardsArea.classList.toggle('multi', game.cards.length > 1);
 
     for (var ci = 0; ci < game.cards.length; ci++) {
       var card = game.cards[ci];
       var cardEl = document.createElement('div');
       cardEl.className = 'bingo-card';
+      card.cardEl = cardEl;
+
+      var top = document.createElement('div');
+      top.className = 'card-top';
+      var name = document.createElement('span');
+      name.className = 'card-name';
+      name.textContent = 'Ticket ' + (ci + 1);
+      var badge = document.createElement('span');
+      badge.className = 'togo-badge';
+      badge.textContent = '4 to go';
+      card.badgeEl = badge;
+      top.appendChild(name);
+      top.appendChild(badge);
+      cardEl.appendChild(top);
 
       var header = document.createElement('div');
       header.className = 'card-header';
@@ -273,7 +449,7 @@
           inner.textContent = 'FREE';
         } else {
           cell.className = 'cell';
-          inner.textContent = game.cards[ci].grid[idx];
+          inner.textContent = card.grid[idx];
           cell.addEventListener('click', makeDaubHandler(ci, idx));
         }
         cell.appendChild(inner);
@@ -282,13 +458,8 @@
       }
 
       cardEl.appendChild(gridEl);
-
-      var label = document.createElement('div');
-      label.className = 'card-label';
-      label.textContent = 'Card ' + (ci + 1);
-      cardEl.appendChild(label);
-
       cardsArea.appendChild(cardEl);
+      updateBadge(card);
     }
   }
 
@@ -303,14 +474,44 @@
         card.daubed[idx] = true;
         cell.classList.add('daubed');
         cell.classList.remove('called');
+        playSound('daub');
+        updateBadge(card);
         checkWin();
       } else {
         // not called yet — gentle shake
+        playSound('error');
         cell.classList.remove('shake');
         void cell.offsetWidth;
         cell.classList.add('shake');
       }
     };
+  }
+
+  // ---------- "N to go" badge ----------
+  function bestToGo(card) {
+    var best = 5;
+    for (var li = 0; li < LINES.length; li++) {
+      var need = 0;
+      for (var k = 0; k < 5; k++) {
+        if (!card.daubed[LINES[li][k]]) need++;
+      }
+      if (need < best) best = need;
+    }
+    return best;
+  }
+
+  function updateBadge(card) {
+    var n = bestToGo(card);
+    if (n === 0) {
+      card.badgeEl.textContent = 'BINGO';
+      card.badgeEl.className = 'togo-badge win';
+    } else if (n === 1) {
+      card.badgeEl.textContent = '1 to go';
+      card.badgeEl.className = 'togo-badge hot';
+    } else {
+      card.badgeEl.textContent = n + ' to go';
+      card.badgeEl.className = 'togo-badge';
+    }
   }
 
   // ---------- caller ----------
@@ -339,18 +540,20 @@
     currentBallEl.classList.remove('pop');
     void currentBallEl.offsetWidth;
     currentBallEl.classList.add('pop');
+    playSound('call');
 
-    // recent history (newest first, keep 6)
+    // recent history (newest first, keep 5)
     var rb = document.createElement('span');
-    rb.className = 'recent-ball mb-' + letter.toLowerCase();
+    rb.className = 'recent-ball rb-' + letter.toLowerCase();
     rb.textContent = num;
     recentBallsEl.insertBefore(rb, recentBallsEl.firstChild);
-    while (recentBallsEl.children.length > 6) {
+    while (recentBallsEl.children.length > 5) {
       recentBallsEl.removeChild(recentBallsEl.lastChild);
     }
 
-    callCountEl.textContent = game.callIndex + ' / 75 called';
+    callCountEl.textContent = game.callIndex + ' of 75';
     progressFillEl.style.width = ((game.callIndex / 75) * 100) + '%';
+    updateBoard(num);
 
     // mark matching cells; auto-daub if enabled
     for (var ci = 0; ci < game.cards.length; ci++) {
@@ -365,6 +568,7 @@
           }
         }
       }
+      if (game.autoDaub) updateBadge(card);
     }
     if (game.autoDaub) checkWin();
   }
@@ -385,14 +589,15 @@
   function checkWin() {
     if (!game || game.over) return;
     for (var ci = 0; ci < game.cards.length; ci++) {
-      var line = findWinningLine(game.cards[ci]);
+      var card = game.cards[ci];
+      var line = findWinningLine(card);
       if (line) {
-        var card = game.cards[ci];
         card.won = true;
-        card.cellEls[0].parentNode.parentNode.classList.add('won');
+        card.cardEl.classList.add('won');
         for (var k = 0; k < 5; k++) {
           card.cellEls[line[k]].classList.add('winline');
         }
+        updateBadge(card);
         endGame(true);
         return;
       }
@@ -413,20 +618,31 @@
 
     if (won) {
       var mult = multiplierFor(game.callIndex);
-      var prize = Math.round(game.stake * mult);
-      setCoins(coins + prize, true);
-      overlayEmoji.textContent = '🎉';
-      overlayTitle.textContent = 'BINGO!';
+      var prize = Math.round(game.stake * mult * 100) / 100;
+      setBalance(balance + prize, true);
+      stats.wins++;
+      if (prize > stats.best) stats.best = prize;
+      saveStats();
+      overlayTitle.textContent = 'Bingo!';
+      overlayTitle.className = 'overlay-title win-title';
       overlayText.textContent =
-        'You hit bingo in ' + game.callIndex + ' calls — that’s a ×' + mult + ' payout!';
-      overlayCoins.textContent = '+' + prize.toLocaleString() + ' 🪙';
+        'Line completed in ' + game.callIndex + ' calls — a ' + mult + '× payout.';
+      overlayAmount.textContent = '+' + fmt(prize);
+      playSound('win');
       launchConfetti();
     } else {
-      overlayEmoji.textContent = '😅';
-      overlayTitle.textContent = 'So close!';
-      overlayText.textContent = 'All 75 balls were called with no bingo. Better luck next round!';
-      overlayCoins.textContent = '';
+      overlayTitle.textContent = 'No luck this time';
+      overlayTitle.className = 'overlay-title';
+      overlayText.textContent = 'All 75 numbers were called without a line. Better luck next game.';
+      overlayAmount.textContent = '';
     }
+
+    var cost = selectedCards * CARD_PRICE;
+    playAgainBtn.disabled = balance < cost;
+    playAgainBtn.textContent = balance < cost
+      ? 'Insufficient balance'
+      : 'Play again · ' + fmt(cost);
+
     overlay.classList.remove('hidden');
   }
 
@@ -435,6 +651,8 @@
     game = null;
     overlay.classList.add('hidden');
     gameScreen.classList.add('hidden');
+    boardPanel.classList.add('hidden');
+    boardBtn.classList.remove('active');
     lobbyScreen.classList.remove('hidden');
     refreshLobbyButtons();
     window.scrollTo(0, 0);
@@ -444,20 +662,41 @@
   playBtn.addEventListener('click', startGame);
   overlayBtn.addEventListener('click', backToLobby);
 
+  playAgainBtn.addEventListener('click', function () {
+    if (game && game.timer) clearTimeout(game.timer);
+    game = null;
+    startGame();
+  });
+
+  function setPaused(paused) {
+    if (!game || game.over || game.paused === paused) return;
+    game.paused = paused;
+    if (paused) {
+      if (game.timer) { clearTimeout(game.timer); game.timer = null; }
+      pauseBtn.textContent = 'Resume';
+    } else {
+      pauseBtn.textContent = 'Pause';
+      game.timer = setTimeout(tick, 600);
+    }
+  }
+
   pauseBtn.addEventListener('click', function () {
     if (!game || game.over) return;
-    game.paused = !game.paused;
-    if (game.paused) {
-      if (game.timer) { clearTimeout(game.timer); game.timer = null; }
-      pauseBtn.textContent = '▶ Resume';
-    } else {
-      pauseBtn.textContent = '⏸ Pause';
-      game.timer = setTimeout(tick, 600);
+    setPaused(!game.paused);
+  });
+
+  // QoL: auto-pause when the app/tab goes to the background so
+  // no numbers are called while the player isn't looking
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && game && !game.over && !game.paused) {
+      setPaused(true);
+      toast('Game paused while you were away');
     }
   });
 
   callNowBtn.addEventListener('click', function () {
-    if (!game || game.over || game.paused) return;
+    if (!game || game.over) return;
+    if (game.paused) { setPaused(false); return; }
     if (game.timer) { clearTimeout(game.timer); game.timer = null; }
     callNext();
     if (game.over) return;
@@ -469,7 +708,7 @@
     if (!game) return;
     if (game.over) { backToLobby(); return; }
     // quitting forfeits the stake — confirm so it isn't a mis-tap
-    if (window.confirm('Quit this round? Your stake is not refunded.')) {
+    if (window.confirm('Quit this game? Your ' + fmt(game.stake) + ' stake is not refunded.')) {
       backToLobby();
     }
   });
@@ -490,7 +729,7 @@
   var confettiCtx = confettiCanvas.getContext('2d');
   var confettiPieces = [];
   var confettiRunning = false;
-  var CONFETTI_COLORS = ['#ff4d6d', '#ff9f1c', '#ffd166', '#2ec4b6', '#4cc9f0', '#a855f7', '#34d399'];
+  var CONFETTI_COLORS = ['#e35d6a', '#e0a13e', '#f5c96b', '#3aa99f', '#4a9fd4', '#9b6dd6', '#7dd3ae'];
 
   function sizeConfetti() {
     confettiCanvas.width = window.innerWidth;
@@ -500,14 +739,19 @@
   window.addEventListener('resize', sizeConfetti);
   sizeConfetti();
 
+  function stopConfetti() {
+    confettiPieces = [];
+    confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  }
+
   function launchConfetti() {
     confettiPieces = [];
-    for (var i = 0; i < 120; i++) {
+    for (var i = 0; i < 110; i++) {
       confettiPieces.push({
         x: Math.random() * confettiCanvas.width,
         y: -20 - Math.random() * confettiCanvas.height * 0.5,
-        w: 6 + Math.random() * 6,
-        h: 8 + Math.random() * 8,
+        w: 5 + Math.random() * 5,
+        h: 7 + Math.random() * 7,
         vy: 2 + Math.random() * 3,
         vx: -1.5 + Math.random() * 3,
         rot: Math.random() * Math.PI,
@@ -546,6 +790,10 @@
   }
 
   // ---------- init ----------
-  setCoins(coins, false);
+  applyPickerSelection(cardPicker, 'data-cards', selectedCards);
+  applyPickerSelection(speedPicker, 'data-speed', selectedSpeed);
+  updateSoundBtn();
+  setBalance(balance, false);
+  saveStats();
   refreshLobbyButtons();
 })();
