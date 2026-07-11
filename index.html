@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bingo Blast">
+<meta name="theme-color" content="#0b1220">
+<title>Bingo Blast</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ============ HEADER ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">Bingo<span class="brand-accent">Blast</span></span>
+      <span class="brand-dots">
+        <i class="dot d-b"></i><i class="dot d-i"></i><i class="dot d-n"></i><i class="dot d-g"></i><i class="dot d-o"></i>
+      </span>
+    </div>
+    <div class="topbar-right">
+      <button class="icon-btn" id="soundBtn" aria-label="Toggle sound">🔊</button>
+      <div class="balance-pill" id="balancePill">
+        <span class="balance-label">Balance</span>
+        <span class="balance-amount" id="balanceAmount">£0.00</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ LOBBY SCREEN ============ -->
+  <main id="lobbyScreen" class="screen">
+
+    <section class="stats-row">
+      <div class="stat">
+        <span class="stat-value" id="statGames">0</span>
+        <span class="stat-label">Games</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="statWins">0</span>
+        <span class="stat-label">Wins</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="statBest">£0</span>
+        <span class="stat-label">Best win</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h1 class="panel-title">New game</h1>
+
+      <div class="picker">
+        <p class="picker-label">Tickets · £5.00 each</p>
+        <div class="picker-row" id="cardPicker">
+          <button class="pick-btn" data-cards="1">1</button>
+          <button class="pick-btn selected" data-cards="2">2</button>
+          <button class="pick-btn" data-cards="3">3</button>
+          <button class="pick-btn" data-cards="4">4</button>
+        </div>
+      </div>
+
+      <div class="picker">
+        <p class="picker-label">Caller speed</p>
+        <div class="picker-row" id="speedPicker">
+          <button class="pick-btn speed" data-speed="6000">Relaxed</button>
+          <button class="pick-btn speed selected" data-speed="4000">Standard</button>
+          <button class="pick-btn speed" data-speed="2500">Fast</button>
+        </div>
+      </div>
+
+      <label class="toggle-row">
+        <input type="checkbox" id="autoDaub">
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+        <span class="toggle-text">Auto-mark my tickets</span>
+      </label>
+
+      <button class="btn btn-primary" id="playBtn">Play · £10.00</button>
+    </section>
+
+    <section class="panel panel-tight">
+      <button class="btn btn-gold" id="bonusBtn">Claim daily bonus · £20.00</button>
+      <button class="btn btn-ghost hidden" id="rescueBtn">Add free credit · £10.00</button>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-subtitle">Prize table</h2>
+      <div class="payout-grid">
+        <span>Bingo within 25 calls</span><strong>5× stake</strong>
+        <span>Within 35 calls</span><strong>4× stake</strong>
+        <span>Within 45 calls</span><strong>3× stake</strong>
+        <span>Within 55 calls</span><strong>2× stake</strong>
+        <span>56 calls or more</span><strong>1.5× stake</strong>
+      </div>
+      <p class="fine-print">Complete any row, column or diagonal to win. Balance is stored on this device.</p>
+    </section>
+  </main>
+
+  <!-- ============ GAME SCREEN ============ -->
+  <main id="gameScreen" class="screen hidden">
+    <section class="caller">
+      <div class="caller-left">
+        <div class="current-ball ball-idle" id="currentBall">
+          <span class="ball-letter" id="ballLetter">–</span>
+          <span class="ball-number" id="ballNumber"></span>
+        </div>
+      </div>
+      <div class="caller-right">
+        <div class="recent-label">Previous calls</div>
+        <div class="recent-balls" id="recentBalls"></div>
+        <div class="call-meta">
+          <span id="callCount">0 of 75</span>
+          <span class="stake-note" id="stakeNote"></span>
+        </div>
+        <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </section>
+
+    <section class="game-controls">
+      <button class="ctrl-btn" id="pauseBtn">Pause</button>
+      <button class="ctrl-btn" id="callNowBtn">Call now</button>
+      <button class="ctrl-btn" id="boardBtn">Board</button>
+      <button class="ctrl-btn quit" id="quitBtn">Quit</button>
+    </section>
+
+    <section class="board-panel hidden" id="boardPanel">
+      <div class="board-grid" id="boardGrid"></div>
+    </section>
+
+    <section class="cards-area" id="cardsArea"></section>
+  </main>
+
+  <!-- ============ WIN / RESULT OVERLAY ============ -->
+  <div id="overlay" class="overlay hidden">
+    <div class="overlay-card" id="overlayCard">
+      <h2 class="overlay-title" id="overlayTitle">Bingo!</h2>
+      <p class="overlay-text" id="overlayText"></p>
+      <div class="overlay-amount" id="overlayAmount"></div>
+      <button class="btn btn-primary" id="playAgainBtn">Play again</button>
+      <button class="btn btn-ghost" id="overlayBtn">Back to lobby</button>
+    </div>
+  </div>
+
+  <!-- toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <canvas id="confetti"></canvas>
+
+  <script src="app.js"></script>
+</body>
+</html>
