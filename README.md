@@ -54,3 +54,22 @@ while staying compatible with older iOS Safari.
 | `index.html` | Markup for lobby, game screen, call board, win overlay |
 | `styles.css` | All styling and animations |
 | `app.js` | Game logic: caller, tickets, win detection, balance, stats, sound, confetti |
+
+---
+
+## Also in this repository: VPN Private Browser
+
+[`vpn-browser/`](vpn-browser/) is a separate, self-contained application — a
+private browser with a built-in encrypted tunnel, a system-wide proxy, a kill
+switch, DNS-over-HTTPS, tracker blocking and WebRTC leak protection. It has
+zero dependencies and needs Node 18+.
+
+```bash
+cd vpn-browser
+npm start          # then open http://127.0.0.1:8080
+npm test           # 90 tests
+```
+
+It is a Node application, so unlike the bingo game it does not run on GitHub
+Pages. See [`vpn-browser/README.md`](vpn-browser/README.md) for what it
+protects against, what it does not, and how to point it at a tunnel endpoint.
