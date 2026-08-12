@@ -1,0 +1,19 @@
+{
+  "name": "vpn-private-browser",
+  "version": "1.0.0",
+  "description": "A private browser with a built-in encrypted tunnel (SOCKS5/HTTP/HTTPS upstream), DNS-over-HTTPS, kill switch, tracker blocking and WebRTC leak protection. Zero dependencies.",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "bin": {
+    "vpn-browser": "bin/vpn-browser.js"
+  },
+  "scripts": {
+    "start": "node bin/vpn-browser.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT",
+  "private": true
+}

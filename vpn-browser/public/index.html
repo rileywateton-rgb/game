@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>VPN Private Browser</title>
+<link rel="icon" href="/__vpn/icon.svg">
+<link rel="stylesheet" href="/__vpn/app.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="chrome">
+    <div class="tabstrip" id="tabstrip">
+      <div class="tabs" id="tabs"></div>
+      <button class="tab-add" id="newTab" title="New private tab (Ctrl+T)" aria-label="New tab">+</button>
+    </div>
+    <div class="chrome-right">
+      <button class="pill" id="vpnPill" title="Tunnel status">
+        <span class="dot" id="vpnDot"></span>
+        <span id="vpnLabel">Connecting…</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="toolbar">
+    <div class="nav-buttons">
+      <button id="back" class="icon" title="Back (Alt+←)" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button id="forward" class="icon" title="Forward (Alt+→)" aria-label="Forward">
+        <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <button id="reload" class="icon" title="Reload (Ctrl+R)" aria-label="Reload">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg>
+      </button>
+      <button id="home" class="icon" title="Start page" aria-label="Home">
+        <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z"/></svg>
+      </button>
+    </div>
+
+    <form class="omnibox" id="omniForm" autocomplete="off">
+      <span class="omni-badge" id="omniBadge" title="Every request goes through the tunnel">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6z"/></svg>
+      </span>
+      <input id="omni" type="text" spellcheck="false" placeholder="Search privately or enter a web address"
+             aria-label="Address and search bar">
+      <button type="button" class="omni-action" id="stopBtn" title="Stop" hidden>✕</button>
+    </form>
+
+    <div class="nav-buttons">
+      <button id="shieldBtn" class="icon badge-host" title="Trackers blocked">
+        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6z"/></svg>
+        <span class="count" id="blockedCount">0</span>
+      </button>
+      <button id="panelBtn" class="icon" title="VPN &amp; privacy panel" aria-label="Open panel">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <main class="viewport" id="viewport">
+    <div class="frames" id="frames"></div>
+
+    <section class="startpage" id="startpage">
+      <div class="start-inner">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-3 8.4-7 10-4-1.6-7-5.6-7-10V6z"/></svg>
+          </div>
+          <div>
+            <h1>Private browsing</h1>
+            <p id="startStatus">Checking the tunnel…</p>
+          </div>
+        </div>
+
+        <form class="start-search" id="startForm">
+          <input id="startInput" type="text" spellcheck="false"
+                 placeholder="Search DuckDuckGo or type a web address" aria-label="Search">
+          <button type="submit">Go</button>
+        </form>
+
+        <div class="tiles" id="tiles"></div>
+
+        <div class="start-facts" id="startFacts"></div>
+      </div>
+    </section>
+
+    <div class="loadbar" id="loadbar"></div>
+  </main>
+
+  <aside class="panel" id="panel" aria-hidden="true">
+    <div class="panel-head">
+      <h2>Tunnel &amp; privacy</h2>
+      <button class="icon" id="panelClose" aria-label="Close panel">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="panel-body">
+      <section class="card status-card">
+        <div class="status-row">
+          <div>
+            <div class="status-state" id="stateText">Disconnected</div>
+            <div class="status-sub" id="stateSub">No traffic is being sent</div>
+          </div>
+          <button class="connect" id="connectBtn">Connect</button>
+        </div>
+        <dl class="kv">
+          <div><dt>Exit IP</dt><dd id="exitIp">—</dd></div>
+          <div><dt>Your IP</dt><dd id="realIp">—</dd></div>
+          <div><dt>Uptime</dt><dd id="uptime">—</dd></div>
+          <div><dt>Data</dt><dd id="dataUsed">—</dd></div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h3>Location</h3>
+        <div class="locations" id="locations"></div>
+        <details class="adder">
+          <summary>Add a tunnel endpoint</summary>
+          <p class="hint">Any SOCKS5 or HTTP proxy your VPN provider, server or Tor exposes.</p>
+          <input id="locName" placeholder="Name (e.g. Amsterdam)">
+          <input id="locUrl" placeholder="socks5://user:pass@host:1080">
+          <button id="locAdd" type="button">Add location</button>
+          <div class="error" id="locError"></div>
+        </details>
+      </section>
+
+      <section class="card">
+        <h3>Protection</h3>
+        <label class="toggle"><input type="checkbox" id="killSwitch"><span></span>
+          <div><strong>Kill switch</strong><em>Block all traffic if the tunnel drops</em></div></label>
+        <label class="toggle"><input type="checkbox" id="blockTrackers"><span></span>
+          <div><strong>Block trackers &amp; ads</strong><em id="blockCountLabel">Built-in list</em></div></label>
+        <label class="toggle"><input type="checkbox" id="dohEnabled"><span></span>
+          <div><strong>DNS over HTTPS</strong><em>Hide lookups from your network</em></div></label>
+        <label class="toggle"><input type="checkbox" id="blockWebRTC"><span></span>
+          <div><strong>Block WebRTC</strong><em>Stop pages probing your real IP</em></div></label>
+        <label class="toggle"><input type="checkbox" id="blockFingerprinting"><span></span>
+          <div><strong>Anti-fingerprinting</strong><em>Mask canvas, WebGL and device details</em></div></label>
+        <label class="toggle"><input type="checkbox" id="upgradeToHttps"><span></span>
+          <div><strong>HTTPS-only</strong><em>Upgrade insecure requests</em></div></label>
+      </section>
+
+      <section class="card">
+        <h3>Leak test</h3>
+        <button class="secondary" id="leakBtn">Run leak test</button>
+        <div class="leak" id="leakResults"></div>
+      </section>
+
+      <section class="card">
+        <h3>System-wide proxy</h3>
+        <p class="hint">Point any app, or your whole OS, at this address and it uses the same tunnel,
+          kill switch and blocklist.</p>
+        <code class="copyable" id="proxyAddr">—</code>
+        <p class="hint" id="proxyStats"></p>
+      </section>
+
+      <section class="card">
+        <h3>This session</h3>
+        <dl class="kv">
+          <div><dt>Cookies held</dt><dd id="sessCookies">0</dd></div>
+          <div><dt>Requests</dt><dd id="sessRequests">0</dd></div>
+          <div><dt>Blocked</dt><dd id="sessBlocked">0</dd></div>
+        </dl>
+        <button class="secondary danger" id="wipeBtn">Wipe session data</button>
+        <p class="hint">Nothing is written to disk. Closing the app erases everything.</p>
+      </section>
+
+      <section class="card">
+        <h3>Activity</h3>
+        <div class="activity" id="activity"></div>
+      </section>
+    </div>
+  </aside>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="toasts" id="toasts"></div>
+</div>
+<script src="/__vpn/app.js"></script>
+</body>
+</html>
